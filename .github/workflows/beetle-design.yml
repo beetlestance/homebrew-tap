@@ -1,0 +1,79 @@
+name: Beetle Design formula
+
+# Keeps Formula/beetle-design.rb at beetle-design's latest published release. No cross-repository
+# token: beetle-design is public, so this repository looks for a release itself. When there is a new
+# one, it checks that the formula installs and opens or updates one pull request against develop.
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: beetle-design-formula
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: beetlestance/beetle-design
+      BRANCH: bot/beetle-design
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: develop
+
+      - name: Point the formula at the latest release
+        id: formula
+        run: |
+          set -euo pipefail
+          tag=$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Unexpected release $tag"; exit 1; }
+          url="https://github.com/$UPSTREAM/releases/download/$tag/beetle-design.mjs"
+          curl -fsSL "$url" -o "$RUNNER_TEMP/beetle-design.mjs"
+          sha256=$(sha256sum "$RUNNER_TEMP/beetle-design.mjs" | awk '{print $1}')
+          sed -i -e "s|^  url \".*\"|  url \"$url\"|" -e "s|^  sha256 \".*\"|  sha256 \"$sha256\"|" Formula/beetle-design.rb
+          grep -qF "  url \"$url\"" Formula/beetle-design.rb
+          grep -qF "  sha256 \"$sha256\"" Formula/beetle-design.rb
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git diff --quiet; then echo "changed=false"; else echo "changed=true"; fi >> "$GITHUB_OUTPUT"
+
+      - name: Set up Homebrew
+        if: steps.formula.outputs.changed == 'true'
+        uses: Homebrew/actions/setup-homebrew@3d2e7cbe36ee0f57b6c53c886b8e7a3cdaf26de8 # main, 2026-12-24
+
+      - name: Install and test the formula
+        if: steps.formula.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          tap=$(brew --repository beetlestance/tap)
+          mkdir -p "$tap/Formula"
+          cp Formula/beetle-design.rb "$tap/Formula/beetle-design.rb"
+          brew install beetlestance/tap/beetle-design
+          brew test beetlestance/tap/beetle-design
+
+      - name: Open or update the pull request
+        if: steps.formula.outputs.changed == 'true'
+        env:
+          TAG: ${{ steps.formula.outputs.tag }}
+        run: |
+          set -euo pipefail
+          title="formula: beetle-design ${TAG#v}"
+          body="Points the formula at Beetle Design [$TAG](https://github.com/$UPSTREAM/releases/tag/$TAG). This workflow installed and tested it."
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$BRANCH"
+          git commit -m "$title" -- Formula/beetle-design.rb
+          git push --force origin "$BRANCH"
+          if [ -n "$(gh pr list --head "$BRANCH" --base develop --state open --json number --jq '.[].number')" ]; then
+            gh pr edit "$BRANCH" --title "$title" --body "$body"
+          else
+            gh pr create --head "$BRANCH" --base develop --title "$title" --body "$body"
+          fi
