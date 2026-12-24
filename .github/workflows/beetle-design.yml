@@ -42,6 +42,7 @@ jobs:
           sed -i -e "s|^  url \".*\"|  url \"$url\"|" -e "s|^  sha256 \".*\"|  sha256 \"$sha256\"|" Formula/beetle-design.rb
           grep -qF "  url \"$url\"" Formula/beetle-design.rb
           grep -qF "  sha256 \"$sha256\"" Formula/beetle-design.rb
+          cp Formula/beetle-design.rb "$RUNNER_TEMP/beetle-design.rb"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if git diff --quiet; then echo "changed=false"; else echo "changed=true"; fi >> "$GITHUB_OUTPUT"
 
@@ -51,14 +52,18 @@ jobs:
 
       - name: Install and test the formula
         if: steps.formula.outputs.changed == 'true'
+        env:
+          TAG: ${{ steps.formula.outputs.tag }}
         run: |
           set -euo pipefail
+          # Setting up Homebrew resets this checkout, which may also be the tap itself.
+          cp "$RUNNER_TEMP/beetle-design.rb" Formula/beetle-design.rb
           tap=$(brew --repository beetlestance/tap)
           mkdir -p "$tap/Formula"
-          # On the runner the tap may be this checkout itself.
           [ Formula/beetle-design.rb -ef "$tap/Formula/beetle-design.rb" ] || cp Formula/beetle-design.rb "$tap/Formula/beetle-design.rb"
           brew install beetlestance/tap/beetle-design
           brew test beetlestance/tap/beetle-design
+          [ "$(brew list --versions beetle-design)" = "beetle-design ${TAG#v}" ]
 
       - name: Open or update the pull request
         if: steps.formula.outputs.changed == 'true'
