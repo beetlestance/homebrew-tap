@@ -55,7 +55,8 @@ jobs:
           set -euo pipefail
           tap=$(brew --repository beetlestance/tap)
           mkdir -p "$tap/Formula"
-          cp Formula/beetle-design.rb "$tap/Formula/beetle-design.rb"
+          # On the runner the tap may be this checkout itself.
+          [ Formula/beetle-design.rb -ef "$tap/Formula/beetle-design.rb" ] || cp Formula/beetle-design.rb "$tap/Formula/beetle-design.rb"
           brew install beetlestance/tap/beetle-design
           brew test beetlestance/tap/beetle-design
 
