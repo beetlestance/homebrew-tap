@@ -75,6 +75,8 @@ jobs:
           body="Points the formula at Beetle Design [$TAG](https://github.com/$UPSTREAM/releases/tag/$TAG). This workflow installed and tested it."
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Setting up Homebrew also removes the checkout's sign-in; this uses the job's own token.
+          gh auth setup-git
           git switch -c "$BRANCH"
           git commit -m "$title" -- Formula/beetle-design.rb
           git push --force origin "$BRANCH"
