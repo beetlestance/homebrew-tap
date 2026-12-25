@@ -3,8 +3,8 @@ class BeetleDesign < Formula
 
   desc "Command for Beetle Design, a self-hosted design review workbench"
   homepage "https://github.com/beetlestance/beetle-design"
-  url "https://github.com/beetlestance/beetle-design/releases/download/v0.34.1/beetle-design.mjs"
-  sha256 "be89a15c835bfbe728491fde124c1d7825af09e45eaf64ca03e895b4d10b0be7"
+  url "https://github.com/beetlestance/beetle-design/releases/download/v0.35.0/beetle-design.mjs"
+  sha256 "cba7440770b41d51b85c11d9aec8e988ae65e66b1b691ccf22cfc98c5e93a293"
   license "MIT"
 
   depends_on "node"
